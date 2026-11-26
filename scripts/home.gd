@@ -71,7 +71,10 @@ func _ready() -> void:
 	var iron := Btn.new("IRON RUN", Vector2(400, 84), 32)
 	var settings := Btn.new("SETTINGS", Vector2(400, 84), 32)
 	buttons.add_child(_play)
-	buttons.add_child(iron)
+	if not Game.runs.is_empty():   # unlocked by finishing a first run
+		buttons.add_child(iron)
+	else:
+		iron.queue_free()
 	buttons.add_child(settings)
 	var bc := CenterContainer.new()
 	var bm := MarginContainer.new()
