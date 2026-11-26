@@ -2,11 +2,14 @@ extends Node2D
 ## Shared plumbing for the fight scenery. Like the cave (arena_env.gd), the
 ## scenery is drawn once and never redrawn; only what moves is redrawn each
 ## frame, on a small child layer. Redrawing everything every frame cost ~5x the
-## rest of the game.
+## rest of the game. Even never redrawn, each polygon is a draw call a frame
+## (cell I: ~4800), so the static draw is baked once into a texture (P.bake).
 ##
 ## Each scenery script overrides _build (lay out from the seeded rng),
 ## _draw_static (drawn once) and _draw_live (every frame, onto `live`).
 ## Colours: Sapphire Core and Deep Moss only -- Pale Jade is for telegraphs.
+
+const Paint := preload("res://scripts/paint.gd")
 
 var vp: Vector2
 var arena: Rect2
@@ -18,24 +21,35 @@ var motes: Array = []            # {p, s, ph}
 var mote_drift := Vector2(0, -11)
 var mote_count := 40
 var seed_value := 1
+var host: Node                   # the fight; set by hand on the copy P.bake draws
+var _baked: Texture2D            # _draw_static, rendered once
 
 
 func _ready() -> void:
-	# Main builds the arena in its own _ready, which runs after its children's
-	await get_parent().ready
+	var baking := host != null
+	if not baking:
+		host = get_parent()
+		# Main builds the arena in its own _ready, which runs after its children's
+		await host.ready
 	vp = get_viewport_rect().size
-	arena = get_parent().arena_rect
-	poly = get_parent().arena_poly
+	arena = host.arena_rect
+	poly = host.arena_poly
 	centre = arena.get_center()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	_build(rng)
+	if baking:
+		queue_redraw()
+		return
 	for i in mote_count:
 		motes.append({"p": Vector2(rng.randf() * vp.x, rng.randf() * vp.y),
 			"s": rng.randf_range(0.6, 1.4), "ph": rng.randf() * TAU})
 	live = Node2D.new()
 	live.draw.connect(func() -> void: _draw_live(live))
 	add_child(live)
+	queue_redraw()
+	_baked = await Paint.bake(self, Paint.twin(self, host))
+	material = Paint.premult()     # children keep their own blend
 	queue_redraw()
 
 
@@ -52,7 +66,10 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if poly.is_empty():
 		return
-	_draw_static()
+	if _baked:
+		draw_texture_rect(_baked, Rect2(Vector2.ZERO, vp), false)
+	else:
+		_draw_static()
 
 
 func _build(_rng: RandomNumberGenerator) -> void:
@@ -76,7 +93,7 @@ func draw_motes(c: Node2D, col: Color, r := 2.5, sway := 8.0) -> void:
 func on_floor(p: Vector2, margin := 0.0) -> bool:
 	if Geometry2D.is_point_in_polygon(p, poly):
 		return true
-	return margin > 0.0 and p.distance_to(get_parent().clamp_to_arena(p)) < margin
+	return margin > 0.0 and p.distance_to(host.clamp_to_arena(p)) < margin
 
 
 ## A bevelled rim around the floor: one facet per edge, shaded alternately.

@@ -52,6 +52,41 @@ static func glow(ci: CanvasItem, p: Vector2, r: float, a: float, squash := 1.0, 
 	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), idx, pts, cols)
 
 
+## Renders `painter` once into a screen-sized texture sized to `ci`'s screen,
+## then frees it. Static scenery is hundreds of polygons, and each is its own
+## draw call every frame even when never redrawn; as a texture it is one. A
+## transparent target holds alpha premultiplied, so draw the result with
+## premult(): a CanvasItemMaterial, and modulate as Color(k, k, k, k).
+static func bake(ci: Node2D, painter: Node2D) -> Texture2D:
+	var sv := SubViewport.new()
+	sv.transparent_bg = true
+	sv.disable_3d = true
+	sv.size = ci.get_window().size      # pixels; the viewport texture's size can lag
+	sv.size_2d_override = Vector2i(ci.get_viewport_rect().size)
+	sv.size_2d_override_stretch = true
+	sv.render_target_update_mode = SubViewport.UPDATE_ONCE
+	sv.add_child(painter)
+	ci.add_child(sv)
+	await RenderingServer.frame_post_draw
+	painter.queue_free()
+	return sv.get_texture()
+
+
+## A second copy of `ci`'s script, given `host` (the fight) in place of a
+## parent: same seed, so the same layout, for bake() to render.
+static func twin(ci: Node2D, host: Node) -> Node2D:
+	var copy := Node2D.new()
+	copy.set_script(ci.get_script())
+	copy.host = host
+	return copy
+
+
+static func premult() -> CanvasItemMaterial:
+	var m := CanvasItemMaterial.new()
+	m.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	return m
+
+
 ## Darkens the screen edges with Deep Moss so the eye falls to the middle.
 static func vignette(ci: CanvasItem, vp: Vector2, w: float, a: float) -> void:
 	var o := Vector2.ZERO

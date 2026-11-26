@@ -21,7 +21,8 @@ extends Node2D
 ## never redraws. Only the dust and vines are redrawn each frame (on _live),
 ## and the crystals glimmer by pulsing the modulate of a few pre-drawn layers
 ## rather than being redrawn. Redrawing everything every frame cost ~5x the
-## whole rest of the game.
+## whole rest of the game. The cave and each glimmer layer are then baked to a
+## texture (P.bake): ~2300 draw calls a frame down to ~300.
 
 const SEED := 7
 const MOTES := 70
@@ -48,15 +49,20 @@ var _poly: PackedVector2Array
 var _geode: Array = []     # giant prisms behind the boss: {b, w, h, lean}
 var _crack := Vector2.ZERO # where the beam comes through the ceiling
 var _drips: Array = []     # {x, top, floor_y, ph, rate}
+var host: Node             # the fight; set by hand on the copy P.bake draws
+var _baked: Texture2D      # _draw, rendered once
 var _pool := Vector2.ZERO  # centre of the still pool off the floor
 
 
 func _ready() -> void:
-	# Main builds the arena in its own _ready, which runs after its children's
-	await get_parent().ready
+	var baking := host != null
+	if not baking:
+		host = get_parent()
+		# Main builds the arena in its own _ready, which runs after its children's
+		await host.ready
 	var vp := get_viewport_rect().size
-	_arena = get_parent().arena_rect
-	_poly = get_parent().arena_poly
+	_arena = host.arena_rect
+	_poly = host.arena_poly
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED
 	_build_far_wall(rng, vp)
@@ -65,6 +71,9 @@ func _ready() -> void:
 	_build_floor(rng)
 	_build_ground(rng, vp)
 	_build_light(rng, vp)
+	if baking:
+		queue_redraw()
+		return
 	for i in MOTES:
 		_motes.append({"p": Vector2(rng.randf() * vp.x, rng.randf() * vp.y),
 			"v": rng.randf_range(6.0, 16.0), "ph": rng.randf() * TAU})
@@ -82,6 +91,19 @@ func _ready() -> void:
 	front.draw.connect(func(): P.vignette(front, vp, 150.0, 0.55))
 	add_child(front)
 	queue_redraw()   # the one and only full draw
+	_baked = await P.bake(self, P.twin(self, host))
+	material = P.premult()     # children keep their own blend
+	queue_redraw()
+	for i in GLIMMER_GROUPS:
+		var painter := Node2D.new()
+		painter.draw.connect(_draw_shards.bind(painter, i))
+		var tex := await P.bake(self, painter)
+		var layer: Node2D = _glimmer[i]
+		for c in layer.draw.get_connections():
+			layer.draw.disconnect(c.callable)
+		layer.draw.connect(func(): layer.draw_texture_rect(tex, Rect2(Vector2.ZERO, vp), false))
+		layer.material = P.premult()
+		layer.queue_redraw()
 
 
 ## A second, fainter row of columns behind the near wall. Faint enough to come
@@ -157,11 +179,12 @@ func _build_floor(rng: RandomNumberGenerator) -> void:
 				tile.append(k + Vector2(rng.randf_range(-3.0, 3.0), rng.randf_range(-3.0, 3.0)))
 			var a := rng.randf_range(0.03, 0.13)
 			for piece in Geometry2D.intersect_polygons(tile, _poly):
-				_tiles.append({"pts": piece, "a": a})
+				if not Geometry2D.triangulate_polygon(piece).is_empty():   # slivers can't be drawn
+					_tiles.append({"pts": piece, "a": a})
 			x += w
 		y += h
 
-	var main := get_parent()
+	var main := host
 	for i in 10:
 		var p := _random_on_floor(rng)
 		var ang := rng.randf() * TAU
@@ -188,7 +211,7 @@ func _random_on_floor(rng: RandomNumberGenerator) -> Vector2:
 ## of it lands on the floor, so nothing that looks solid sits where the player
 ## can walk. Sorted by y so nearer pieces overlap farther ones.
 func _build_ground(rng: RandomNumberGenerator, vp: Vector2) -> void:
-	var main := get_parent()
+	var main := host
 	var foot := _arena.position.y
 	var placed: Array = []    # [centre, radius]
 	for k in 1400:
@@ -261,7 +284,9 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	for i in _glimmer.size():
-		_glimmer[i].modulate.a = 0.82 + 0.18 * sin(_t * 0.9 + i * TAU / GLIMMER_GROUPS)
+		var k := 0.82 + 0.18 * sin(_t * 0.9 + i * TAU / GLIMMER_GROUPS)
+		# a baked layer is premultiplied, so its fade scales every channel
+		_glimmer[i].modulate = Color(k, k, k, k) if _glimmer[i].material else Color(1, 1, 1, k)
 	var vp := get_viewport_rect().size
 	for m in _motes:
 		var p: Vector2 = m.p - Vector2(0, m.v * delta)
@@ -271,6 +296,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if _poly.is_empty():
+		return
+	if _baked:
+		draw_texture_rect(_baked, Rect2(Vector2.ZERO, get_viewport_rect().size), false)
 		return
 	var base := Game.SAPPHIRE_CORE
 	var foot := _arena.position.y
