@@ -99,7 +99,6 @@ var _recast := false             # the Lock already followed the player once
 var _ring := 175.0               # Lock ring radius right now
 var _dial_ang := 0.0
 var _last := ""
-static var _taught := {}         # hints shown this session, by name
 
 
 func _ready() -> void:
@@ -257,13 +256,6 @@ func _pick() -> String:
 		if _last != "dial":
 			return "dial"
 	return pool.pick_random()
-
-
-## A hint, the first time only.
-func _teach(id: String, text: String) -> void:
-	if not _taught.has(id):
-		_taught[id] = true
-		hint(text)
 
 
 func _begin(k: String) -> void:

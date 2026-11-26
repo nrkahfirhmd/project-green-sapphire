@@ -86,7 +86,6 @@ var _mark := Vector2.INF         # where the "can be hit" ring is drawn, gliding
 var _open := false               # last frame's _can_be_hit(), to sound the window opening
 var _parry_t := 0.0              # starburst at a riposte, 1 -> 0
 var _parry_at := Vector2.ZERO
-static var _taught := 0          # hints shown this session: 1 riposte, 2 strike the body
 var _amp := 1.15
 var _period := 1.4
 var _phase_t := 0.0
@@ -184,9 +183,8 @@ func _riposte(at: Vector2) -> void:
 	_chain = ""
 	_request_shake(12.0)
 	sfx("riposte")
-	if _taught == 1:
-		_taught = 2
-		hint("PARRIED! STRIKE ITS BODY")
+	if _taught.has("riposte"):
+		_teach("body", "PARRIED! STRIKE ITS BODY")
 	if jammed:
 		sfx("jam")              # the blade bites into the shelves
 	Game.hit_stop(0.1)
@@ -274,9 +272,8 @@ func _begin(k: String) -> void:
 	_chain = ""
 	kind = k
 	_last = k
-	if _taught == 0 and k in ["swing", "unwind", "rush"]:
-		_taught = 1
-		hint("THRUST THE BLADE AS IT REACHES YOU")
+	if k in ["swing", "unwind", "rush"]:
+		_teach("riposte", "THRUST THE BLADE AS IT REACHES YOU")
 	state = S.TELEGRAPH
 	_total = spd(ATK[k]["windup"])
 	_timer = _total

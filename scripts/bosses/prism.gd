@@ -294,6 +294,7 @@ func _on_hit(amount: int) -> void:
 		_chain_left = 0
 		_spots.clear()
 		_begin("flare")
+		_teach("prism_flare", "CROWD IT AND IT FLARES! DODGE OUT")
 
 
 func _pick() -> String:
@@ -400,6 +401,7 @@ func _attack(delta: float) -> void:
 					state = S.STUCK
 					_timer = STUCK_TIME
 					velocity = Vector2.ZERO
+					_teach("prism_stuck", "STUCK IN A SPIKE! UNLOAD ON IT")
 					return
 		"beam":
 			_aim = _aim.rotated(float(_tune()["sweep"]) * delta)

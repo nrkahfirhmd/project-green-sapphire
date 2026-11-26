@@ -107,20 +107,12 @@ var _rewind_to := Vector2.ZERO
 var _rewind_hp := 0
 var _echoes: Array = []          # {kind, t, data}; replay at t <= 0
 var _ghosts: Array = []          # live echoes being drawn/replayed: {kind, age, data}
-static var _taught := {}         # hints shown this session, by name
 
 
 func _ready() -> void:
 	max_hp = 50
 	phase_hp = [25]
 	super()
-
-
-## A hint, the first time only.
-func _teach(id: String, text: String) -> void:
-	if not _taught.has(id):
-		_taught[id] = true
-		hint(text)
 
 
 func neck_open() -> bool:

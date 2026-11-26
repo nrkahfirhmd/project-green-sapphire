@@ -180,6 +180,14 @@ func _can_be_hit() -> bool:
 
 
 ## Every new phase brings its memory; cracks start over.
+const MIRROR_HINTS := {
+	2: "THRUST ORBITING KEYS OUT, FLYING KEYS BACK",
+	3: "THRUST THE BLADE AS IT REACHES YOU",
+	4: "SPIKES BLOCK YOU AND BEND ITS BEAMS",
+	5: "THRUST THE GLOWING NECK TO FLIP IT",
+	6: "ONLY THE FACE DIAMOND IS REAL",
+}
+
 func _on_phase(p: int) -> void:
 	cracks = 0
 	_keys.clear()
@@ -189,6 +197,7 @@ func _on_phase(p: int) -> void:
 	_sand_echo.clear()
 	_beam_t = 0.0
 	var r := arena_rect()
+	_teach("mirror_%d" % p, MIRROR_HINTS.get(p, ""))
 	match p:
 		2:
 			for i in KEYS:
@@ -280,6 +289,7 @@ func _clash() -> void:
 		if phase - 1 < marks.size():
 			take_hit(hp - int(marks[phase - 1]), global_position, true)
 	_stun(CLASH_STUN)
+	_teach("mirror_clash", "BLADES CLASHED! CLASH AGAIN TO CRACK IT")
 
 
 func _stun(t: float) -> void:

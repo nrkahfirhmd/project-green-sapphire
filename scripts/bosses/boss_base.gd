@@ -131,10 +131,22 @@ func phases() -> Array:
 
 
 ## A line in the HUD's hint slot (a boss teaching its own fight, once).
+## An iron run teaches nothing.
 func hint(text: String) -> void:
+	if Game.iron:
+		return
 	var hud := get_tree().current_scene.get_node_or_null("UI/HUD") if get_tree().current_scene else null
 	if hud and hud.has_method("hint"):
 		hud.hint(text)
+
+
+static var _taught := {}         # hints shown this session, by name, every boss
+
+## A hint, the first time only.
+func _teach(id: String, text: String) -> void:
+	if not Game.iron and not _taught.has(id):     # an iron run doesn't use up the lesson
+		_taught[id] = true
+		hint(text)
 
 
 ## "Strike here now": a bright double ring that pulses, with four chevrons
