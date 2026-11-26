@@ -80,7 +80,8 @@ const STREAK_LIFE := 0.3
 # FREE, DODGE and ATTACK keep their values: the Mirror boss drives this rig by number
 enum State { FREE, DODGE, ATTACK, RICOCHET, BLINK, ULT }
 
-var hp := MAX_HP
+var max_hp := MAX_HP / 2 if Game.mod("half") else MAX_HP
+var hp := max_hp
 var state: State = State.FREE
 var facing := Vector2.DOWN
 # Invulnerability: held on by an ability state (ricochet, blink, ult), or
@@ -119,6 +120,7 @@ var _face_x := 1.0           # horizontal mirror; keeps its last side when facin
 var _roll := 0.0             # ricochet spin, radians
 var _dash := 0.0             # 0..1 through a dodge dash
 var _brake := 0.0            # 1 -> 0 just after a dash, as the feet bite
+var _blunt := 0               # BLUNT SWORD: thirds of a point owed
 var ult_charge := 0          # 0..ULT_COST
 var _pull := Vector2.ZERO     # quicksand's pull this frame
 var _rico_cd := 0.0
@@ -143,7 +145,9 @@ var _dead_t := -1.0          # seconds since death, -1 alive
 
 func _ready() -> void:
 	add_to_group("player")
-	health_changed.emit(hp, MAX_HP)
+	if Game.mod("no_heal") and Game.run_hp > 0:
+		hp = mini(Game.run_hp, max_hp)
+	health_changed.emit(hp, max_hp)
 
 
 ## Felt and heard only for the real player, not the Mirror's copies of this
@@ -251,7 +255,7 @@ func _do_free(delta: float) -> void:
 		_walk_amp = move_toward(_walk_amp, 0.0, delta * 6.0)
 
 	# ricochet: hold to aim (drag back on touch, arrows on a keyboard), let go to launch
-	if Input.is_action_pressed("ricochet"):
+	if Input.is_action_pressed("ricochet") and not Game.mod("no_skills"):
 		var aim := Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
 		if aim.length() > 0.2:
 			_aim = aim.normalized()
@@ -267,21 +271,21 @@ func _do_free(delta: float) -> void:
 
 	if Input.is_action_just_pressed("dodge") and _dodge_cd <= 0.0:
 		_start_dodge()
-	elif Input.is_action_just_pressed("ultimate") and ult_ready():
+	elif Input.is_action_just_pressed("ultimate") and ult_ready() and not Game.mod("no_skills"):
 		_start_ult()
-	elif Input.is_action_just_pressed("blink") and _blink_cd <= 0.0:
+	elif Input.is_action_just_pressed("blink") and _blink_cd <= 0.0 and not Game.mod("no_skills"):
 		_start_blink()
 	elif Input.is_action_just_pressed("attack_light"):
 		_start_attack("light")
-	elif Input.is_action_just_pressed("attack_heavy"):
+	elif Input.is_action_just_pressed("attack_heavy") and not Game.mod("light_only"):
 		_start_attack("heavy")
 
 
 func _start_dodge() -> void:
 	state = State.DODGE
-	_dodge_cd = DODGE_COOLDOWN
+	_dodge_cd = _dodge_cooldown()
 	_atk_timer = DODGE_TIME
-	_grant(DODGE_IFRAME_TIME)
+	_grant(DODGE_IFRAME_TIME * (0.5 if Game.mod("brittle") else 1.0))
 	_perfect_done = false
 	velocity = facing * DODGE_SPEED
 	_walk_amp = 0.0
@@ -291,6 +295,10 @@ func _start_dodge() -> void:
 	_pop_visual(Vector2(1.1, 0.86))   # a crouch on the launch
 	_feel("dodge")
 	_burst(global_position - facing * 16.0, Game.SAPPHIRE_CORE, 8)   # kicked off the floor
+
+
+func _dodge_cooldown() -> float:
+	return DODGE_COOLDOWN * (2.0 if Game.mod("brittle") else 1.0)
 
 
 func _grant(t: float) -> void:
@@ -454,6 +462,11 @@ func _thrust_parts(a: Vector2, b: Vector2, width: float) -> void:
 ## Damage the boss; whatever actually lands charges the ultimate. True when
 ## it landed (a shield turns it away).
 func _hit_boss(dmg: int, from: Vector2, pierce := false) -> bool:
+	if Game.mod("blunt"):
+		# two thirds of every blow; the remainder carries to the next one
+		_blunt += dmg * 2          # counted in thirds, so three jabs land exactly two
+		dmg = _blunt / 3
+		_blunt %= 3
 	var before := int(boss.hp)
 	boss.take_hit(dmg, from, pierce)
 	if state != State.ULT:
@@ -473,7 +486,7 @@ func ult_ready() -> bool:
 func cooldown(action: String) -> Vector2:
 	match action:
 		"dodge":
-			return Vector2(_dodge_cd, DODGE_COOLDOWN)
+			return Vector2(_dodge_cd, _dodge_cooldown())
 		"ricochet":
 			return Vector2(_rico_cd, RICOCHET_COOLDOWN)
 		"blink":
@@ -722,7 +735,7 @@ func take_hit(amount: int, from_pos: Vector2) -> void:
 	if is_in_group("player"):
 		Post.scramble(global_position + Vector2(0, -30), 0.16)
 	hit_taken.emit()
-	health_changed.emit(hp, MAX_HP)
+	health_changed.emit(hp, max_hp)
 	if hp <= 0:
 		_dead_t = 0.0
 		_hurt_t = 99.0

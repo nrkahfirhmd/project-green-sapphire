@@ -616,9 +616,17 @@ func _draw() -> void:
 			UI.heart(self, at, c, true, thump)
 		else:
 			UI.heart(self, at, Color(c, 0.6), false)
-	UI.text(self, s.position + Vector2(152, 70), UI.fmt_time(elapsed), 24, c, 400)
+	# TIME LIMIT counts down, and shows even when BLIND
+	if Game.mod("timer"):
+		UI.text(self, s.position + Vector2(152, 70), UI.fmt_time(maxf(0.0, Game.IRON_TIME - elapsed)), 24, UI.JADE, 600)
+	elif not Game.mod("blind"):
+		UI.text(self, s.position + Vector2(152, 70), UI.fmt_time(elapsed), 24, c, 400)
 
-	# boss block: its name, the bar, and how many bars are left
+	# boss block: its name, the bar, and how many bars are left. BLIND hides it.
+	if Game.mod("blind"):
+		if _intro >= 0.0:
+			_draw_intro()
+		return
 	var bx := size.x * 0.5 - BAR.x * 0.5 + sin(_jolt * 30.0) * 7.0 * _jolt
 	var by := 20.0
 	UI.text(self, Vector2(size.x * 0.5, by), Game.BOSS_NAMES.get(cell, ""), 20, c, 600, 0.15, 0)

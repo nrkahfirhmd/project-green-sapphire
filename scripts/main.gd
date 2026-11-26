@@ -143,6 +143,8 @@ func _to_jail() -> void:
 func _process(delta: float) -> void:
 	if _playing and not _over:
 		_elapsed += delta
+		if Game.mod("timer") and _elapsed >= Game.IRON_TIME:
+			_finish(false)       # out of time: the run ends like any defeat
 
 	if _crystal != Vector2.INF and player.global_position.distance_to(_crystal) < PICKUP_DIST:
 		_take_crystal()
@@ -373,6 +375,8 @@ func _finish(win: bool) -> void:
 	_pause.enabled = false
 	Game.hit_stop(0.15)
 	var flags := Game.record_win(cell, _elapsed, _hits_taken) if win else {}
+	if win:
+		Game.run_hp = player.hp      # NO HEALING carries these into the next fight
 	$UI/HUD.show_result(win, _elapsed, _hits_taken, flags)
 
 

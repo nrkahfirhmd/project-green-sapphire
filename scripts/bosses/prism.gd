@@ -118,7 +118,7 @@ func _tune() -> Dictionary:
 
 
 func spd(v: float) -> float:
-	return v * float(_tune()["speed"])
+	return v * float(_tune()["speed"]) * (0.75 if Game.mod("swift") else 1.0)
 
 
 # --- spikes: obstacles for the player, walls for a ricochet --------------

@@ -72,6 +72,10 @@ const LAYOUT := {
 
 
 func _ready() -> void:
+	if Game.mod("no_skills"):
+		hidden_buttons += ["ricochet", "blink", "ultimate"]
+	if Game.mod("light_only"):
+		hidden_buttons.append("attack_heavy")
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS    # so a release still lands if a press pauses the game
 	_stick_origin = _stick_home()

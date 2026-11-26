@@ -178,7 +178,7 @@ func sfx(what: String) -> void:
 
 ## Phase 2 runs every timing faster.
 func spd(v: float) -> float:
-	return v * (0.68 if phase == 2 else 1.0)
+	return v * (0.68 if phase == 2 else 1.0) * (0.75 if Game.mod("swift") else 1.0)
 
 
 func eye_color(t := eye_t) -> Color:

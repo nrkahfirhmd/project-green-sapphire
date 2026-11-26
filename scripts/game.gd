@@ -51,6 +51,7 @@ func _load_settings() -> void:
 	met = cfg.get_value("story", "met", met)
 	bests = cfg.get_value("records", "bests", bests)
 	runs = cfg.get_value("records", "runs", runs)
+	iron_mods = cfg.get_value("records", "iron_mods", iron_mods)
 
 func _save_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -66,6 +67,7 @@ func _save_settings() -> void:
 	cfg.set_value("story", "met", met)
 	cfg.set_value("records", "bests", bests)
 	cfg.set_value("records", "runs", runs)
+	cfg.set_value("records", "iron_mods", iron_mods)
 	cfg.save(_CFG_PATH)
 
 ## What the four roles below look like on screen, in the same order. This is the
@@ -223,8 +225,24 @@ var bests := {}           # cell -> {"time": float, "hits": int}, wins only, kep
 var runs: Array = []      # the fastest whole runs, best first: {"time", "hits", "iron"}
 const RUNS_KEPT := 5
 var iron := false         # this run is permadeath: one defeat and the sapphires are lost
+## Iron modifiers, picked before an iron run; each one on is a level of iron.
+## Permadeath is what makes a run iron, so it is always on.
+const IRON_MODS := [
+	["permadeath", "PERMADEATH"], ["no_heal", "NO HEALING"], ["timer", "TIME LIMIT"],
+	["half", "HALF HEARTS"], ["no_skills", "NO SKILLS"], ["light_only", "LIGHT ONLY"],
+	["blunt", "BLUNT SWORD"], ["swift", "SWIFT WARDENS"], ["brittle", "BRITTLE DODGE"],
+	["blind", "BLIND"],
+]
+const IRON_TIME := 150.0  # TIME LIMIT: seconds per warden
+var iron_mods: Array = ["permadeath"]   # the last picks, kept across sessions
+var run_hp := -1          # NO HEALING: hearts carried from the last fight, -1 for full
 var total_time := 0.0     # summed over won fights, for the ending
 var total_hits := 0
+
+
+## An iron modifier in force this run.
+func mod(id: String) -> bool:
+	return iron and iron_mods.has(id)
 
 
 ## Records a won fight and says whether it set a new best time or hit count.
@@ -242,7 +260,7 @@ func record_win(cell: int, elapsed: float, hits: int) -> Dictionary:
 ## Files the finished run among the fastest; returns its place (0 = best), or
 ## -1 when it didn't make the list.
 func record_run() -> int:
-	var run := {"time": total_time, "hits": total_hits, "iron": iron}
+	var run := {"time": total_time, "hits": total_hits, "iron": iron, "level": iron_mods.size() if iron else 0}
 	runs.append(run)
 	runs.sort_custom(func(a, b): return float(a["time"]) < float(b["time"]))
 	runs = runs.slice(0, RUNS_KEPT)
@@ -256,6 +274,7 @@ func new_game() -> void:
 	current_boss = 0
 	total_time = 0.0
 	total_hits = 0
+	run_hp = -1
 
 # --- Hit-stop: brief global freeze on impact (~0.05-0.1s) --------------
 var _hitstop_id := 0

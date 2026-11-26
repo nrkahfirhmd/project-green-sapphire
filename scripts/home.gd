@@ -15,6 +15,7 @@ const Backdrop := preload("res://scripts/title_backdrop.gd")
 var _menu: Control
 var _play: BaseButton
 var _settings: Control
+var _iron: Control
 var _gems: Control
 var _t := 0.0
 
@@ -99,11 +100,7 @@ func _ready() -> void:
 			Game.iron = false
 			Game.new_game()
 		Game.go(JAIL if Game.prologue_done else PROLOGUE))
-	# permadeath: a fresh run, and a defeat anywhere loses every sapphire
-	iron.pressed.connect(func():
-		Game.new_game()
-		Game.iron = true
-		Game.go(JAIL if Game.prologue_done else PROLOGUE))
+	iron.pressed.connect(_open_iron.bind(true))
 	settings.pressed.connect(_open_settings.bind(true))
 	_settings.closed.connect(_open_settings.bind(false))
 	_play.grab_focus.call_deferred()
@@ -124,6 +121,63 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_gems.queue_redraw()
+
+
+## The iron picker: ten modifiers in two columns, each one on a level of
+## iron. Permadeath is what makes a run iron, so it can't be switched off.
+func _open_iron(on: bool) -> void:
+	if _iron == null:
+		var col := W.vbox(28)
+		var level := W.Text.new("", 40, 600, 0.15)
+		var lc := CenterContainer.new()
+		lc.add_child(level)
+		col.add_child(lc)
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 16)
+		grid.add_theme_constant_override("v_separation", 12)
+		var show_level := func(): level.set_text("IRON  %d / %d" % [Game.iron_mods.size(), Game.IRON_MODS.size()])
+		for m in Game.IRON_MODS:
+			var b := Btn.new(m[1], Vector2(460, 76), 24)
+			b.segment = true
+			b.active = Game.iron_mods.has(m[0])
+			b.pressed.connect(func():
+				if m[0] == "permadeath":
+					return
+				b.active = not b.active
+				if b.active:
+					Game.iron_mods.append(m[0])
+				else:
+					Game.iron_mods.erase(m[0])
+				b.queue_redraw()
+				show_level.call())
+			grid.add_child(b)
+		show_level.call()
+		col.add_child(grid)
+		var row := W.hbox(16, BoxContainer.ALIGNMENT_CENTER)
+		var start := Btn.new("START", Vector2(460, 92), 32)
+		var back := Btn.new("BACK", Vector2(300, 92), 28)
+		row.add_child(start)
+		row.add_child(back)
+		col.add_child(row)
+		# permadeath: a fresh run, and a defeat anywhere loses every sapphire
+		start.pressed.connect(func():
+			Game.change("iron_mods", Game.iron_mods)      # saved for next time
+			Game.new_game()
+			Game.iron = true
+			Game.go(JAIL if Game.prologue_done else PROLOGUE))
+		back.pressed.connect(_open_iron.bind(false))
+		_iron = W.top_centred(col, 90)
+		add_child(_iron)
+	_iron.visible = on
+	_menu.visible = not on
+	var shown: Control = _iron if on else _menu
+	shown.modulate.a = 0.0
+	create_tween().tween_property(shown, "modulate:a", 1.0, 0.15).set_ease(Tween.EASE_OUT)
+	if on:
+		_iron.find_children("*", "BaseButton", true, false)[0].grab_focus.call_deferred()
+	else:
+		_play.grab_focus.call_deferred()
 
 
 func _open_settings(on: bool) -> void:

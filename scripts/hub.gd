@@ -684,7 +684,7 @@ class HubHud extends Control:
 		x += 4 * 16.0 + 3 * 12.0 + 28.0
 		UI.text(self, Vector2(x, 28), count, 26, c, 600, 0.12)
 		if Game.iron:
-			UI.text(self, Vector2(size.x - 40.0, 28), "IRON RUN", 20, UI.JADE, 600, 0.2, 1)
+			UI.text(self, Vector2(size.x - 40.0, 28), "IRON %d" % Game.iron_mods.size(), 20, UI.JADE, 600, 0.2, 1)
 
 		# carry chip slides down 20 units and fades in
 		if _chip > 0.0:
