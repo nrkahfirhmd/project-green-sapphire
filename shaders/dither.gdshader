@@ -126,7 +126,8 @@ void fragment() {
 	if (glow_k > 0.0 && hash(dot_id + fract(TIME) * 97.0) < glow_k) {
 		// four colours can't hold a fading tone from frame to frame, so a trail
 		// decays by chance: each pixel of it survives a frame at odds of glow_k
-		vec3 prev = texture(prev_tex, duv).rgb;
+		// one texel per dot (scripts/post.gd sizes it)
+		vec3 prev = texture(prev_tex, (dot_id + 0.5) / vec2(textureSize(prev_tex, 0))).rgb;
 		int near = 0;
 		for (int i = 1; i < 4; i++) {
 			if (distance(prev, screen_palette[i]) < distance(prev, screen_palette[near])) near = i;

@@ -43,6 +43,7 @@ func _ready() -> void:
 	_copy = TextureRect.new()
 	_copy.texture = get_viewport().get_texture()
 	_copy.stretch_mode = TextureRect.STRETCH_SCALE
+	_copy.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_trail.add_child(_copy)
 	add_child(_trail)
 
@@ -108,10 +109,16 @@ func _process(delta: float) -> void:
 		rate = 1.2 if pl.hp == 1 else 0.7
 	_pulse = move_toward(_pulse, want, real * 2.0)
 
-	var px := Vector2i(get_viewport().get_texture().get_size())
-	if _trail.size != px:
-		_trail.size = px
+	# The trail only needs one texel per dither dot (same size as in
+	# dither.gdshader), so it is copied at that size, not the screen's. The
+	# window, not the viewport texture, whose size can lag the real one.
+	var px := get_window().size
+	var dot := maxf(1.0, roundf(3.0 * px.y / 900.0))
+	var want_size := Vector2i((Vector2(px) / dot).ceil())
+	if _trail.size != want_size:
+		_trail.size = want_size
 		_copy.size = Vector2(px)
+		_copy.scale = Vector2.ONE / dot
 
 	for n in get_tree().get_nodes_in_group("dither"):
 		var m: ShaderMaterial = n.material
